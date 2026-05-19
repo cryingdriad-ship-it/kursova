@@ -31,6 +31,22 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+## Вирішення проблем
+
+### Помилка `AutoImageProcessor requires the Torchvision library`
+
+У новій версії `transformers` клас `AutoImageProcessor` може вимагати `torchvision`.
+У цьому проєкті додано fallback на `SegformerImageProcessor`, тому застосунок працює
+навіть без `torchvision`, якщо модель його підтримує.
+
+Якщо помилка все одно з'являється у вашому середовищі:
+
+```bash
+pip install torchvision
+```
+
+Після встановлення перезапустіть застосунок (`streamlit run app.py`).
+
 ## Як користуватись
 
 1. Відкрийте вебінтерфейс Streamlit у браузері.

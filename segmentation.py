@@ -1,16 +1,39 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 import cv2
 import numpy as np
 import torch
 from PIL import Image
-from transformers import AutoImageProcessor, AutoModelForSemanticSegmentation
 
 
 DEFAULT_MODEL_ID = "mattmdjaga/segformer_b2_clothes"
+
+
+def load_image_processor(model_id: str) -> Any:
+    """
+    Create an image processor without hard requiring torchvision.
+
+    Some environments (notably Python 3.13) may not have a prebuilt torchvision
+    wheel, and `AutoImageProcessor` can fail during backend checks.
+    """
+    try:
+        from transformers import AutoImageProcessor
+
+        return AutoImageProcessor.from_pretrained(model_id, use_fast=False)
+    except Exception:
+        try:
+            from transformers import SegformerImageProcessor
+
+            return SegformerImageProcessor.from_pretrained(model_id)
+        except Exception as segformer_error:
+            raise ImportError(
+                "Не вдалося ініціалізувати image processor для моделі. "
+                "Спробуйте встановити torchvision (`pip install torchvision`) "
+                "або використати версію Python, для якої доступні колеса torchvision."
+            ) from segformer_error
 
 
 def normalize_id2label(id2label: Mapping[object, object]) -> Dict[int, str]:
@@ -155,9 +178,11 @@ class ClothingSegmenter:
     """Run semantic segmentation for clothing and post-process outputs."""
 
     def __init__(self, model_id: str = DEFAULT_MODEL_ID):
+        from transformers import AutoModelForSemanticSegmentation
+
         self.model_id = model_id
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.processor = AutoImageProcessor.from_pretrained(model_id)
+        self.processor = load_image_processor(model_id)
         self.model = AutoModelForSemanticSegmentation.from_pretrained(model_id).to(self.device)
         self.model.eval()
         self.id2label = normalize_id2label(getattr(self.model.config, "id2label", {}))
